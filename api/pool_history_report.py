@@ -31,7 +31,7 @@ def summarise(deposits: Iterable[Dict], withdrawals: Iterable[Dict]) -> Dict:
             p["nIn" if kind == "in" else "nOut"] += 1
             p["first"], p["last"] = min(p["first"], day), max(p["last"], day)
             p["cur"].add(str(d.get("currency") or ""))
-            rows.append({"day": day, "kind": kind, "who": who, "amt": amt, "cur": d.get("currency") or ""})
+            rows.append({"day": day, "kind": kind, "who": who, "amt": amt, "cur": d.get("currency") or "", "tx": str(d.get("txHash") or "")})
     rows.sort(key=lambda r: (r["day"], r["kind"]))
     return {"per": per, "rows": rows, "first": rows[0]["day"] if rows else None, "last": rows[-1]["day"] if rows else None}
 
@@ -44,5 +44,5 @@ def messages(s: Dict, admin_wallets: Iterable[str] = ()) -> List[str]:
     for who, p in sorted(s["per"].items(), key=lambda kv: kv[1]["first"]):
         tag = " (admin)" if who in admins else ""
         head.append(f"{short(who)}{tag}: put in {p['in']:,.2f} ({p['nIn']}×), took out {p['out']:,.2f} ({p['nOut']}×), {p['first']} → {p['last']} [{'/'.join(sorted(c for c in p['cur'] if c)) or '?'}]")
-    lines = ["Every record:"] + [f"{r['day']} {'▲ in ' if r['kind'] == 'in' else '▼ out'} {short(r['who'])} {r['amt']:,.2f} {r['cur']}" for r in s["rows"]]
+    lines = ["Every record:"] + [f"{r['day']} {'▲ in ' if r['kind'] == 'in' else '▼ out'} {short(r['who'])} {r['amt']:,.2f} {r['cur']}" + (f"\n   tx {r['tx']}" if r["tx"] and not r["tx"].startswith("auto") and len(r["tx"]) > 20 else "") for r in s["rows"]]
     return ["\n".join(head), "\n".join(lines)]
