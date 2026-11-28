@@ -1247,6 +1247,17 @@ def run_auto_trade_check():
     except Exception as e:
         print(f"[priority] refresh skipped: {e}", flush=True)
 
+    # One-time, read-only: send the old pooled account's deposit / withdrawal history to Telegram (api/pool_history_report.py).
+    try:
+        from database import db as _db3, deposits_collection as _dep, withdrawals_collection as _wd
+        if not _db3["pool_history_report"].find_one({"_id": "v1"}):
+            import pool_history_report as _phr
+            for _m in _phr.messages(_phr.summarise(list(_dep.find({})), list(_wd.find({}))), ADMIN_WALLETS):
+                send_telegram(_m)
+            _db3["pool_history_report"].replace_one({"_id": "v1"}, {"_id": "v1", "at": datetime.utcnow()}, upsert=True)
+    except Exception as e:
+        print(f"[cron] pool history report skipped: {type(e).__name__}: {e}", flush=True)
+
     # One-time, after the trading is done and only with plenty of time left: rebuild each wallet's worth history from its Swyftx orders
     # (api/worth_rebuild_run.py). One wallet per run; it carries on over several runs until every wallet is finished.
     try:
