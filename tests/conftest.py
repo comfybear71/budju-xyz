@@ -27,3 +27,12 @@ def _no_t1_reset(request, monkeypatch):
         return
     import t1_sell_reset
     monkeypatch.setattr(t1_sell_reset, "ENABLED", False)
+
+
+@pytest.fixture(autouse=True)
+def _admin_not_paused(request, monkeypatch):
+    """The admin account is paused by default (api/paused_wallets.py); every cron test uses it as the pool wallet, so resume it here.
+    tests/test_paused_wallets.py and the skip test below set their own environment."""
+    if "test_paused_wallets" in request.node.nodeid or "paused_admin_is_skipped" in request.node.nodeid:
+        return
+    monkeypatch.setenv("CRON_RESUME_ADMIN", "1")
