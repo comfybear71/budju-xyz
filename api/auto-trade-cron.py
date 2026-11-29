@@ -840,12 +840,17 @@ def run_auto_trade_check():
     except Exception as e:
         print(f"[daily-limit] could not load wallet limits, using the default: {e}", flush=True)
         _saved_limits = {}
+    from paused_wallets import paused_wallets
+    _paused = paused_wallets(os.environ, ADMIN_WALLETS)
     wallet_contexts = []
     _probe_ran = []
     for doc in wallets:
         wallet = doc["walletAddress"]
         short = wallet[:4] + "..." + wallet[-4:]
         is_pool = wallet in ADMIN_WALLETS
+        if wallet in _paused:
+            log.append(f"{short}: skipped on purpose (account paused, see api/paused_wallets.py)")
+            continue
         try:
             api_key = decrypt_secret(doc["encryptedApiKey"])
             client = SwyftxClient(api_key)

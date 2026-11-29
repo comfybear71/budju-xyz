@@ -95,3 +95,23 @@ def test_a_trailing_stop_sale_records_its_reason_in_the_trade_log(env):
     assert sells == 2
     entry = saved["autoTradeLog"][0]
     assert entry["side"] == "sell" and "trailing stop: it ran up to $70,000.00" in entry["why"]
+
+
+def test_paused_admin_is_skipped_but_other_wallets_still_trade(env, monkeypatch):
+    monkeypatch.delenv("CRON_RESUME_ADMIN", raising=False)
+    cron, db = env
+    cron.MAX_DAILY_SPEND_USDC = 0.0
+    clients = {"k-pool": make_client(1000.0), "k-user": make_client(500.0)}
+    for c in clients.values():
+        c.get_holdings.return_value = {"USDC": 500.0, "BTC": 0.05}
+    cron.SwyftxClient = um.MagicMock(side_effect=lambda key: clients[key])
+    cron.send_telegram = lambda t: None
+    cron.get_user_bot_position = lambda w, c: 0.05
+    cron.get_user_avg_cost = lambda w, c: 0.0
+    db.get_trader_state.return_value = _state()
+    db.save_trader_state.side_effect = lambda s: {"success": True}
+    result = cron.run_auto_trade_check()
+    assert clients["k-pool"].get_holdings.call_count == 0 and clients["k-pool"].place_market_order.call_count == 0
+    assert any("skipped on purpose" in line for line in result["log"])
+    assert not any("auth failed" in line for line in result["log"])
+    assert sum(1 for call in clients["k-user"].place_market_order.call_args_list if call.args[1] == "sell") == 1     # the other wallet still sells
