@@ -797,6 +797,16 @@ def run_auto_trade_check():
     try:
         prices = get_prices_for_coins(unique_coins)
         log.append(f"Prices: {len(prices)} coins fetched")
+        try:                                     # never trade on old prices: leave any coin whose price is too old out of this run
+            from database import get_price_ages
+            from price_guard import stale_codes
+            _stale = stale_codes(get_price_ages(list(prices)))
+            if _stale:
+                for _c in _stale:
+                    prices.pop(_c, None)
+                log.append(f"Prices: {len(_stale)} coin(s) skipped — price older than 15 minutes ({', '.join(_stale[:8])})")
+        except Exception as e:
+            print(f"[cron] stale-price check skipped: {type(e).__name__}: {e}", flush=True)
         print(f"[DIAG] prices fetched for {len(prices)}/{len(unique_coins)} coins", flush=True)
     except Exception as e:
         print(f"[DIAG] EXIT: price fetch raised -- {type(e).__name__}: {e}", flush=True)

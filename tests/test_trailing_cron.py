@@ -115,3 +115,10 @@ def test_paused_admin_is_skipped_but_other_wallets_still_trade(env, monkeypatch)
     assert any("skipped on purpose" in line for line in result["log"])
     assert not any("auth failed" in line for line in result["log"])
     assert sum(1 for call in clients["k-user"].place_market_order.call_args_list if call.args[1] == "sell") == 1     # the other wallet still sells
+
+
+def test_coins_with_old_prices_are_not_traded(env):
+    cron, db = env
+    db.get_price_ages.return_value = {"BTC": 3600.0}          # the BTC price is an hour old
+    sells, saved = _run(env, _state())
+    assert sells == 0                                          # it would have sold at the 55000 level with a fresh price
