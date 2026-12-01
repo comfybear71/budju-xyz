@@ -264,16 +264,10 @@ class TestDeskBriefMembersOnly:
         assert ok is True
 
 
-class TestPaperTrialMembersOnly:
-    def call(self, auth, member, wallet=USERW):
-        return sa.check_request("GET", "/api/community/paper-trial", {"wallet": wallet}, {}, auth, A, now_ms=NOW + 1, is_member=lambda w: member)
-
-    def test_visitor_refused(self):
-        assert sa.check_request("GET", "/api/community/paper-trial", {}, {}, None, A, now_ms=NOW + 1)[1] == 401
-
-    def test_member_allowed_non_member_refused(self):
-        assert self.call(hdr(USERW), True)[0] is True
-        assert self.call(hdr(USERW), False)[1] == 403
+class TestPaperTrialIsPublicToRead:
+    def test_anyone_can_read_the_results(self):
+        assert sa.check_request("GET", "/api/community/paper-trial", {}, {}, None, A, now_ms=NOW + 1)[0] is True
+        assert sa.check_request("GET", "/api/community/paper-trial", {"wallet": USERW}, {}, hdr(USERW), A, now_ms=NOW + 1, is_member=lambda w: False)[0] is True
 
     def test_starting_the_trial_stays_admin_only(self):
         ok, status, _ = sa.check_request("GET", "/api/admin/lab-trial", {"wallet": USERW, "start": "1"}, {}, hdr(USERW), A, now_ms=NOW + 1, is_member=lambda w: True)

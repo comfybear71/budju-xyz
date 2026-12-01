@@ -44,7 +44,7 @@ const PaperTrial = ({ wallet, readOnly = false }: { wallet: string; readOnly?: b
     setFailed(false);
     try {
       const url = readOnly
-        ? `/api/community/paper-trial?wallet=${wallet}&admin_wallet=${wallet}`
+        ? "/api/community/paper-trial"
         : `/api/admin/lab-trial?wallet=${wallet}&admin_wallet=${wallet}${start ? `&start=1&start_cash=${cash}&topup=${topup}` : ""}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(String(res.status));
