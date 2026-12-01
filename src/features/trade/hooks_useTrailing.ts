@@ -4,9 +4,13 @@ export interface TrailingPublic {
   enabled: boolean;
   pullbackPct: number;
   armed: Record<string, { high: number }>;
+  /** Each signal's sell level, keyed "COIN:tier" */
+  targets: Record<string, { sell?: number }>;
+  /** Each tier's own pullback %, keyed "1" | "2" | "3" */
+  plan: Record<string, { trail?: number }>;
 }
 
-const EMPTY: TrailingPublic = { enabled: false, pullbackPct: 5, armed: {} };
+const EMPTY: TrailingPublic = { enabled: false, pullbackPct: 5, armed: {}, targets: {}, plan: {} };
 let cache: { at: number; data: TrailingPublic } | null = null;
 
 /** Public read of the trailing take-profit state (config + armed signals) from /api/state. */
@@ -28,6 +32,8 @@ export function useTrailing(): TrailingPublic {
           enabled: !!cfg.enabled,
           pullbackPct: Number(cfg.pullbackPct) || 5,
           armed: d.autoTrail || {},
+          targets: (d.autoActive && typeof d.autoActive === "object" && d.autoActive.targets) || {},
+          plan: d.profitPlan || {},
         };
         cache = { at: Date.now(), data };
         if (!dead) setT(data);

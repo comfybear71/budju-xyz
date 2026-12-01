@@ -4,6 +4,8 @@ import { FaTimes, FaChevronDown, FaChevronRight, FaFire, FaTrophy, FaTint, FaSor
 import { fetchCoinStats, fetchCoinTrades, ASSET_CONFIG, type CoinStat, type CoinStatsResponse, type CoinStatsScope, type CoinTradePoint, type PortfolioAsset } from "../services/tradeApi";
 import CoinTradeChart from "./CoinTradeChart";
 import RankBadge from "./RankBadge";
+import { useTrailing } from "../hooks_useTrailing";
+import { buildCoinStops, anyArmed, type StopRow } from "./coinStops";
 
 interface Props {
   isOpen: boolean;
@@ -60,6 +62,9 @@ const pnlColor = (n: number) => (n > 0 ? "#22c55e" : n < 0 ? "#ef4444" : "#64748
 
 const CoinStatsView = ({ isOpen, onClose, prices, assets = [], wallet, assetsMine, assetsEveryone, holdersByCoin }: Props) => {
   const [data, setData] = useState<CoinStatsResponse | null>(null);
+  const trailing = useTrailing();
+  const stopsFor = (coin: string, price: number): StopRow[] =>
+    buildCoinStops({ code: coin, price, armed: trailing.armed, targets: trailing.targets, plan: trailing.plan, defaultPullbackPct: trailing.pullbackPct });
   // Mine / Everyone only when a wallet is connected; otherwise the original public view.
   const [scope, setScope] = useState<CoinStatsScope>("mine");
   const activeScope: CoinStatsScope | undefined = wallet ? scope : undefined;
@@ -303,6 +308,7 @@ const CoinStatsView = ({ isOpen, onClose, prices, assets = [], wallet, assetsMin
                                 {isOpen2 ? <FaChevronDown size={9} className="text-slate-600" /> : <FaChevronRight size={9} className="text-slate-600" />}
                                 <span className="text-[13px] font-bold" style={{ color: cfg.color }}>{r.coin}</span>
                                 <RankBadge code={r.coin} />
+                                {anyArmed(stopsFor(r.coin, r.currentPrice)) && <StopBadge />}
                                 <span className="text-[9px] text-slate-500">{r.totalTrades} trades</span>
                                 {r.costBasisPartial && <span className="text-[8px] font-bold px-1 py-0.5 rounded" style={{ background: "rgba(234,179,8,0.15)", color: "#eab308" }}>PARTIAL</span>}
                               </div>
@@ -320,7 +326,7 @@ const CoinStatsView = ({ isOpen, onClose, prices, assets = [], wallet, assetsMin
                             </button>
                             {isOpen2 && (
                               <div className="px-3 pb-3 pt-1" style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
-                                <DetailGrid r={r} points={tradePoints[r.coin]} />
+                                <DetailGrid r={r} points={tradePoints[r.coin]} stops={stopsFor(r.coin, r.currentPrice)} />
                               </div>
                             )}
                           </div>
@@ -360,6 +366,7 @@ const CoinStatsView = ({ isOpen, onClose, prices, assets = [], wallet, assetsMin
                                   <div className="flex items-center gap-2">
                                     <span className="font-bold" style={{ color: cfg.color }}>{r.coin}</span>
                                     <RankBadge code={r.coin} className="ml-1.5 align-middle" />
+                                    {anyArmed(stopsFor(r.coin, r.currentPrice)) && <StopBadge />}
                                     {r.costBasisPartial && <span className="text-[8px] font-bold px-1 py-0.5 rounded" style={{ background: "rgba(234,179,8,0.15)", color: "#eab308" }}>PARTIAL</span>}
                                   </div>
                                 </td>
@@ -380,7 +387,7 @@ const CoinStatsView = ({ isOpen, onClose, prices, assets = [], wallet, assetsMin
                               {isOpen2 && (
                                 <tr style={{ background: "rgba(255,255,255,0.015)" }}>
                                   <td colSpan={9} className="px-4 py-3">
-                                    <DetailGrid r={r} wide points={tradePoints[r.coin]} />
+                                    <DetailGrid r={r} wide points={tradePoints[r.coin]} stops={stopsFor(r.coin, r.currentPrice)} />
                                   </td>
                                 </tr>
                               )}
@@ -425,7 +432,7 @@ const HeroCard = ({ icon, label, coin, value, valueColor }: { icon: React.ReactN
   </div>
 );
 
-const DetailGrid = ({ r, wide, points }: { r: Row; wide?: boolean; points?: CoinTradePoint[] | null }) => (
+const DetailGrid = ({ r, wide, points, stops = [] }: { r: Row; wide?: boolean; points?: CoinTradePoint[] | null; stops?: StopRow[] }) => (
   <div>
     {/* Buy/sell scatter chart */}
     <div className="mb-3">
@@ -439,6 +446,7 @@ const DetailGrid = ({ r, wide, points }: { r: Row; wide?: boolean; points?: Coin
         <CoinTradeChart code={r.coin} trades={points} avgCost={r.avgCost} currentPrice={r.currentPrice} />
       )}
     </div>
+    <StopPanel stops={stops} />
     <div className={`grid ${wide ? "grid-cols-3 lg:grid-cols-4" : "grid-cols-2"} gap-x-4 gap-y-1.5`}>
     <Stat label="Buys / Sells" value={`${r.buys} / ${r.sells}`} />
     <Stat label="Trades / week" value={r.tradesPerWeek ? r.tradesPerWeek.toString() : "—"} />
@@ -467,6 +475,41 @@ const DetailGrid = ({ r, wide, points }: { r: Row; wide?: boolean; points?: Coin
     </div>
   </div>
 );
+
+const StopBadge = () => (
+  <span className="text-[8px] font-bold px-1 py-0.5 rounded whitespace-nowrap" style={{ background: "rgba(168,85,247,0.18)", color: "#c084fc" }}>🛡 STOP ARMED</span>
+);
+
+/** Trailing-stop facts for one coin: each tier's sell level, whether its stop is armed, where it would sell, and how far price is above the level. */
+const StopPanel = ({ stops }: { stops: StopRow[] }) => {
+  if (!stops.length) return null;
+  const money = (n: number) => `${n < 0 ? "−" : "+"}${fmtPrice(Math.abs(n))}`;
+  return (
+    <div className="mb-3 rounded-lg px-3 py-2" style={{ background: "rgba(168,85,247,0.06)", border: "1px solid rgba(168,85,247,0.18)" }}>
+      <div className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: "#c084fc" }}>Trailing stop</div>
+      <div className="space-y-1.5">
+        {stops.map((t) => (
+          <div key={t.tier} className="text-[10px] leading-snug">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <span className="font-bold text-slate-200">T{t.tier}</span>
+              <span className={t.armed ? "font-bold" : "text-slate-500"} style={t.armed ? { color: "#c084fc" } : undefined}>{t.armed ? "🛡 armed" : "not armed"}</span>
+              {t.sellLevel > 0 && <span className="text-slate-400">Sell level <b className="font-mono text-slate-200">{fmtPrice(t.sellLevel)}</b></span>}
+              {t.armed && <span className="text-slate-400">High <b className="font-mono text-slate-200">{fmtPrice(t.high)}</b></span>}
+              {t.armed && <span className="text-slate-400">Stop <b className="font-mono text-slate-200">{fmtPrice(t.stop)}</b> <span className="text-slate-600">({t.pullbackPct}% under the high, never below the sell level)</span></span>}
+            </div>
+            {t.sellLevel > 0 && (
+              <div className="font-mono" style={{ color: t.aboveUsd >= 0 ? "#4ade80" : "#94a3b8" }}>
+                {t.aboveUsd >= 0
+                  ? `Now ${money(t.aboveUsd)} (${t.abovePct.toFixed(1)}%) above its sell level`
+                  : `Now needs ${fmtPrice(-t.aboveUsd)} (${Math.abs(t.abovePct).toFixed(1)}%) more to reach its sell level`}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 const Stat = ({ label, value, color }: { label: string; value: string; color?: string }) => (
   <div className="flex items-center justify-between">
