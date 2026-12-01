@@ -1,4 +1,3 @@
-import PredictionMarketsCard from "./PredictionMarketsCard";
 import { useEffect, useState, useCallback } from "react";
 import { motion } from "motion/react";
 import { FaSync, FaArrowLeft } from "react-icons/fa";
@@ -95,15 +94,9 @@ const Desk = () => {
         </div>
       )}
 
-      {!isAdmin && walletAddress && !denied && (
+      {!isAdmin && (
         <div className="mb-4">
-          <PaperTrial wallet={walletAddress} readOnly />
-        </div>
-      )}
-
-      {walletAddress && (
-        <div className="mb-4">
-          <PredictionMarketsCard />
+          <PaperTrial wallet={walletAddress || ""} readOnly />
         </div>
       )}
 

@@ -915,7 +915,7 @@ class handler(BaseHTTPRequestHandler):
                 self._send_json(200, get_market_mood())
 
             elif path == '/api/community/paper-trial':
-                # Read-only paper-trial results for members and admins (the pass check is done up front). Never starts a trial.
+                # Read-only paper-trial results, public (no wallet data in them). Never starts a trial.
                 self._send_json(200, get_lab_trial(False))
 
             elif path == '/api/admin/topup-preview':
