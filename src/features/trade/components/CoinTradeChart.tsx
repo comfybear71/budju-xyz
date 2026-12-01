@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useTrailing, trailStop } from "../hooks_useTrailing";
+import { useTrailing } from "../hooks_useTrailing";
+import { buildCoinStops, chartStop } from "./coinStops";
 import { fetchCoinPriceHistory, type CoinTradePoint } from "../services/tradeApi";
 
 interface Props {
@@ -29,10 +30,11 @@ const fmtDate = (ms: number) =>
  */
 const CoinTradeChart = ({ code, trades, avgCost, currentPrice, height = 150 }: Props) => {
   const trailing = useTrailing();
-  const trailHigh = code && trailing.enabled
-    ? Math.max(0, ...Object.entries(trailing.armed).filter(([k]) => k.startsWith(`${code}:`)).map(([, v]) => Number(v.high) || 0))
-    : 0;
-  const trailStopPx = trailHigh > 0 ? trailStop(trailHigh, trailing.pullbackPct) : 0;
+  const stops = code && trailing.enabled
+    ? chartStop(buildCoinStops({ code, price: currentPrice, armed: trailing.armed, targets: trailing.targets, plan: trailing.plan, defaultPullbackPct: trailing.pullbackPct }))
+    : { high: 0, stop: 0 };
+  const trailHigh = stops.high;
+  const trailStopPx = stops.stop;
   // Price history for the soft area behind the dots (best effort — chart works without it)
   const [history, setHistory] = useState<[number, number][]>([]);
   const firstMs = useMemo(() => {
