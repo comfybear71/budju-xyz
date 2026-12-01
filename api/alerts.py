@@ -11,6 +11,8 @@ from typing import Dict, List, Tuple
 WINDOW_MS = 6 * 3_600_000
 
 _PATTERNS = [
+    (re.compile(r"^Prices: (?P<n>\d+) coin\(s\) skipped — price older than 15 minutes.*$"), "stale",
+     "⏳ CoinGecko prices are out of date for {n} coin(s). The bot is NOT trading them until fresh prices arrive — check the CoinGecko plan and credits."),
     (re.compile(r"^(?P<w>\S+): auth failed — (?P<d>.*)$"), "key", "🔑 {w}: Swyftx rejected this wallet's API key — {d}"),
     (re.compile(r"^(?P<w>\S+): holdings fetch failed — (?P<d>.*)$"), "balance", "⚠️ {w}: couldn't read the balance — {d}"),
     (re.compile(r"^(?P<w>\S+): unexpected error — (?P<d>.*)$"), "crash", "⛔ {w}: unexpected error — {d}"),

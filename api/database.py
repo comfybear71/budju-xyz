@@ -9,6 +9,7 @@
 
 import os
 import json
+import calendar
 import time
 import urllib.request
 from datetime import datetime, timedelta
@@ -2821,10 +2822,18 @@ def _get_cached_prices(codes: List[str]) -> Dict[str, float]:
                 price = doc.get("price")
                 if price:
                     result[doc["_id"]] = float(price)
-                    _price_cache[doc["_id"]] = (float(price), now)
+                    stamp = doc.get("updatedAt")      # remember how OLD it really is (it used to look brand new after a cold start)
+                    fetched = calendar.timegm(stamp.utctimetuple()) if hasattr(stamp, "utctimetuple") else now - 10 * 86400
+                    _price_cache[doc["_id"]] = (float(price), fetched)
         except Exception:
             pass
     return result
+
+
+def get_price_ages(codes: List[str]) -> Dict[str, Optional[float]]:
+    """Seconds since each coin's price was really fetched (None if never). Read-only, no network."""
+    now = time.time()
+    return {c.upper(): (now - _price_cache[c.upper()][1] if c.upper() in _price_cache else None) for c in codes}
 
 
 def _store_fresh_prices(prices: Dict[str, float]) -> None:
